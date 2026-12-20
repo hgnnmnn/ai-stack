@@ -53,6 +53,19 @@ Both `llama-chat` and `llama-coder` had lost their `--cache-type-k/v q8_0` flags
 
 Also worth recording: MTP self-speculative decoding (`--spec-type draft-mtp`) is understood to drop out once a second parallel stream starts generating (observed on the halogen backend, `feat/halogen-backend` branch, ADR 0009 — "speculation is off the moment a second stream is generating"). The flag is left enabled on `llama-coder` regardless, since a lone request still benefits from it; two concurrent requests just fall back to non-speculative decoding for as long as both are active.
 
+### Update (2026-12-20): `-ub 2048` on chat and coder, q8_0 KV confirmed
+
+`llama bench` (b13499, Vulkan/RADV, Qwen4-35B-A3B Q4_K_XL, flash attention, 2 repetitions) against the live pair:
+
+| | pp4096 | pp4096 @ d16384 | tg128 |
+|---|---|---|---|
+| `-ub 512` (default), q8_0 KV | 1459 t/s | 1186 t/s | 54.9 t/s |
+| `-ub 1024`, q8_0 KV | 1497 | 1247 | 53.6 |
+| `-ub 2048`, q8_0 KV | 1598 | 1328 | 52.4 |
+| `-ub 512`, f16 KV | 1473 | 1219 | 55.4 |
+
+`-ub 2048` is now in `CHAT_ARGS` and `CODER_ARGS` (+10..12% prompt processing in the benchmark, +8..17% live on 26k/84k-token prompts; the 84k prompt went from 95 s to 81 s; decode within noise, ~3 GiB more GTT). f16 KV is not faster than q8_0 on this build and doubles KV memory, so the quantized KV cache from this ADR stays. Measured on the coder model only; chat (Cyber-Tiel, same architecture family) is assumed to behave alike.
+
 ## ADR 0003 — Vulkan (RADV) as the GPU backend for the LLM Backends
 
 `llama-chat` and `llama-coder` use llama.cpp's Vulkan backend via Mesa's RADV driver, not ROCm. ROCm is currently unusable due to a library version mismatch (ROCm 6 expected by available llama.cpp images vs. system ROCm 7.1.1). Beyond that, community benchmarks for Strix Halo (gfx1151, see [amd-strix-halo-toolboxes](https://kyuz0.github.io/amd-strix-halo-toolboxes/)) show ROCm 7.2.3 and other ROCm builds offer no meaningful performance advantage over Vulkan when serving Qwen models — so this choice isn't expected to change even if the compatibility issue gets resolved.
