@@ -229,6 +229,22 @@ IDs (others get 401/403); `rpm_limit`/`tpm_limit` are optional per-Key rate
 limits. The response's `key` (`sk-...`) is the Client credential. Revoke
 with `POST /key/delete`, inspect with `GET /key/info?key=...`.
 
+### Metrics
+
+The Gateway serves Prometheus metrics on `/metrics`. To push them to the
+homelab Prometheus (and view them in https://grafana.hgn.place, datasource
+"Prometheus", `job="litellm"`):
+
+1. From the Vaultwarden entry `prometheus-push`: set `PROMETHEUS_PUSH_USER`
+   in `.env` and save the password to `monitoring/push-password` (gitignored,
+   `chmod 600`).
+2. Append `:docker-compose.metrics.yml` to `COMPOSE_FILE` in `.env`.
+3. `make up`
+
+This adds [vmagent](https://docs.victoriametrics.com/victoriametrics/vmagent/)
+(`docker-compose.metrics.yml`, `monitoring/scrape.yml`). Retention there is
+15 days.
+
 ### Tests
 
 ```sh

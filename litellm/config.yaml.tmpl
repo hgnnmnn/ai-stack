@@ -78,6 +78,10 @@ model_list:
 litellm_settings:
     callbacks: ["prometheus"]
     require_auth_for_metrics_endpoint: false
+    # Unbounded values (any caller picks its own address and User-Agent); the
+    # homelab Prometheus these are pushed to (docker-compose.metrics.yml) is
+    # not meant for high-cardinality labels.
+    prometheus_exclude_labels: ["client_ip", "user_agent"]
     drop_params: true
     # Exact-match response cache for every call type (chat, responses, rerank,
     # completions, embeddings) and every deployment, including the ones managed
