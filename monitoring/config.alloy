@@ -1,0 +1,58 @@
+// Grafana Alloy on the host (apt package, not part of Compose).
+// Install: see README, "Metrics".
+
+// Host and GPU ("drm" reads the amdgpu load and memory counters)
+prometheus.exporter.unix "node" {
+  enable_collectors = ["drm"]
+}
+
+discovery.relabel "node" {
+  targets = prometheus.exporter.unix.node.targets
+
+  rule {
+    target_label = "job"
+    replacement  = "node-exporter"
+  }
+  rule {
+    target_label = "instance"
+    replacement  = "ai-server"
+  }
+}
+
+prometheus.scrape "node" {
+  targets         = discovery.relabel.node.output
+  scrape_interval = "30s"
+  forward_to      = [prometheus.remote_write.homelab.receiver]
+}
+
+// Backends
+prometheus.scrape "llamacpp" {
+  targets = [
+    {"__address__" = "127.0.0.1:8001", "instance" = "ai-server", "model" = "chat"},
+    {"__address__" = "127.0.0.1:8002", "instance" = "ai-server", "model" = "coder"},
+    {"__address__" = "127.0.0.1:8004", "instance" = "ai-server", "model" = "fim"},
+  ]
+  job_name        = "llamacpp"
+  scrape_interval = "30s"
+  forward_to      = [prometheus.remote_write.homelab.receiver]
+}
+
+// Gateway
+prometheus.scrape "litellm" {
+  targets         = [{"__address__" = "127.0.0.1:4000", "instance" = "ai-server"}]
+  job_name        = "litellm"
+  metrics_path    = "/metrics/"
+  scrape_interval = "30s"
+  forward_to      = [prometheus.remote_write.homelab.receiver]
+}
+
+prometheus.remote_write "homelab" {
+  endpoint {
+    url = "https://prometheus.hgn.place/api/v1/write"
+
+    basic_auth {
+      username      = sys.env("PROMETHEUS_PUSH_USER")
+      password_file = "/etc/alloy/push-password"
+    }
+  }
+}

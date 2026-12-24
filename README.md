@@ -231,19 +231,25 @@ with `POST /key/delete`, inspect with `GET /key/info?key=...`.
 
 ### Metrics
 
-The Gateway serves Prometheus metrics on `/metrics`. To push them to the
-homelab Prometheus (and view them in https://grafana.hgn.place, datasource
-"Prometheus", `job="litellm"`):
+[Grafana Alloy](https://grafana.com/docs/alloy/latest/) runs on the host and
+pushes host, GPU, llama.cpp and LiteLLM metrics to the homelab Prometheus
+(https://grafana.hgn.place, `instance="ai-server"`). Its config is
+`monitoring/config.alloy`. The Backends need `--metrics` in their `*_ARGS`.
 
-1. From the Vaultwarden entry `prometheus-push`: set `PROMETHEUS_PUSH_USER`
-   in `.env` and save the password to `monitoring/push-password` (gitignored,
-   `chmod 600`).
-2. Append `:docker-compose.metrics.yml` to `COMPOSE_FILE` in `.env`.
-3. `make up`
+1. Install the `alloy` package from the
+   [Grafana apt repository](https://grafana.com/docs/alloy/latest/set-up/install/linux/).
+2. From the Vaultwarden entry `prometheus-push`: add
+   `PROMETHEUS_PUSH_USER=<user>` to `/etc/default/alloy` and put the password
+   into `/etc/alloy/push-password` (`root:alloy`, mode `640`).
+3. Install the config and start:
 
-This adds [vmagent](https://docs.victoriametrics.com/victoriametrics/vmagent/)
-(`docker-compose.metrics.yml`, `monitoring/scrape.yml`). Retention there is
-15 days.
+```sh
+sudo install -m 644 monitoring/config.alloy /etc/alloy/config.alloy
+sudo systemctl enable alloy
+sudo systemctl restart alloy
+```
+
+Retention in Prometheus is 15 days.
 
 ### Tests
 
