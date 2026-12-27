@@ -298,3 +298,42 @@ ever runs this Backend.
 ### Update (2026-10-24): live config runs Zeta 2.1 (next-edit prediction), unreconciled with this ADR
 
 `FIM_MODEL_FILE` is now `adilkairolla/zeta-2.1-GGUF` (Zed's Zeta 2.1, a Seed-Coder-8B-Base fine-tune, Q5_K_M, ~5.9 GB), replacing the one-week Qwen3-Coder-30B-A3B trial. Zeta is an edit-prediction model, not a plain FIM model: it takes a Suffix-Prefix-Middle prompt (`<[fim-suffix]>`/`<[fim-prefix]>`/`<[fim-middle]>`) with numbered `<|marker_N|>` editable-region markers and an optional edit history, and returns the rewritten region. Clients therefore have to send Zeta's prompt, not `<|fim_prefix|>` templates, and the "default Prefix-Suffix-Middle order, no `--spm-infill`" paragraph above no longer applies to the live model. `--ctx-size` went to 16384 (edit history and related files make prompts longer than plain infill) and sampling to `--temp 0.0` plus `--logit-bias 2601-inf`: after `<|marker_1|`, greedy decoding is a coin flip between `>` and the merged `><` token (id 2601, same on Q5_K_M and Q8_0, Vulkan and CPU, two GGUF converters), and `><` derails the output into an empty region; with the token banned, the output matches upstream's `sample.output` exactly. Decode speed and quality in the Client are not yet measured; rollback values are in `.env.example`.
+
+---
+
+## ADR 0011 — gufo for llama-coder (Qwen4-35B-A3B + DFlash2): on trial
+
+**Status:** trial in production since 2026-12-27 (overlay appended to
+COMPOSE_FILE in `.env`). ADR 0010
+(gufo with a dense 27B, rejected for now) lives on `feat/gufo-coder-backend`.
+
+**Change:** `docker-compose.backends-gufo.yml` swaps only `llama-coder` to
+gufo 0.45.0, with the same unsloth UD-Q4_K_XL weights, 2 x 262144 context and
+the same sampling. It adds the BF16 projector and gufo's DFlash2 drafter
+(`~/models/gufo-org/`, `~/models/unsloth/Qwen4-35B-A3B-GGUF/mmproj-BF16.gguf`).
+Unlike ADR 0003, this Backend uses HIP, not Vulkan.
+
+**Measured** with `scripts/bench-coder.py` (thinking off, 600 output tokens,
+no prompt cache, llama-chat and llama-fim loaded). One run per engine is
+shown: llama.cpp b13728 (second pass) against gufo (after a warm-up).
+
+| Workload | llama.cpp decode | gufo decode | llama.cpp TTFT | gufo TTFT |
+|---|---|---|---|---|
+| code | 88 t/s | 154 t/s | 0.3 s | 0.1 s |
+| German prose | 71 t/s | 97 t/s | 0.3 s | 0.1 s |
+| 24.7k-token log summary | 80 t/s | 130 t/s | 19.2 s | 6.3 s |
+| 2 streams, aggregate | 135 t/s | 216 t/s | 0.5 s | 0.2 s |
+
+Average GPU power was 101-122 W on llama.cpp and 104-139 W on gufo. Load took
+10 s, with 30.8 GiB of device memory at load.
+
+Smoke tests passed directly and through the Gateway: thinking, parallel tool
+calls, 150 tools (ADR 0010's 128-tool limit no longer applies) and image input.
+
+**Not tested:** two sessions near 262144 tokens (session memory grows with
+use), long agent runs, reasoning loops at gufo's default effort (`high`),
+images beyond a solid colour, FIM and chat latency under gufo load.
+
+**Rollback:** remove `:docker-compose.backends-gufo.yml` from COMPOSE_FILE in
+`.env`, then `docker compose -p ai-stack up -d --no-deps llama-coder`. Do this
+before checking out a branch without the overlay file.

@@ -35,9 +35,9 @@ restart: ## Restart the stack, or one service: make restart SERVICE=litellm
 # --- Restart groups (down && up per compose file) ---
 # Full stop/start cycle — picks up compose changes. Keeps volumes.
 
-restart-backend: litellm-config ## Full restart of backends (docker-compose.backends.yml)
-	$(COMPOSE) -f docker-compose.yml -f docker-compose.backends.yml down llama-chat llama-coder llama-fim litellm
-	$(COMPOSE) -f docker-compose.yml -f docker-compose.backends.yml up -d --no-deps llama-chat llama-coder llama-fim litellm
+restart-backend: litellm-config ## Full restart of backends (files per COMPOSE_FILE)
+	$(COMPOSE) down llama-chat llama-coder llama-fim litellm
+	$(COMPOSE) up -d --no-deps llama-chat llama-coder llama-fim litellm
 
 restart-frontend: ## Full restart of frontend (docker-compose.yml)
 	$(COMPOSE) -f docker-compose.yml down
