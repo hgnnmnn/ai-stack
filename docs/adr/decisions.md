@@ -301,10 +301,10 @@ ever runs this Backend.
 
 ---
 
-## ADR 0011 — gufo for llama-coder (Qwen4-35B-A3B + DFlash2): on trial
+## ADR 0011 — gufo for llama-coder (Qwen4-35B-A3B + DFlash2): accepted
 
-**Status:** trial in production since 2026-12-27 (overlay appended to
-COMPOSE_FILE in `.env`). ADR 0010
+**Status:** accepted 2026-12-29, after a trial in daily use since 2026-12-27
+(overlay appended to COMPOSE_FILE in `.env`). ADR 0010
 (gufo with a dense 27B, rejected for now) lives on `feat/gufo-coder-backend`.
 
 **Change:** `docker-compose.backends-gufo.yml` swaps only `llama-coder` to
