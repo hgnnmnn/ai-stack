@@ -16,7 +16,7 @@
 
 services:
     llama-coder:
-        image: ghcr.io/gufo-org/toolboxes/gufo-runtime:0.45.0
+        image: ghcr.io/gufo-org/toolboxes/gufo-runtime:0.46.0
         devices:
             - /dev/kfd:/dev/kfd
         entrypoint: !override
